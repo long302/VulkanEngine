@@ -21,6 +21,7 @@ external/SDL3/include
 external/SDL3_image/include
 external/SDL3_ttf/include
 external/SDL3_mixer/include
+external/glm/glm
 )
 
 target_link_libraries(VulkanEngine
