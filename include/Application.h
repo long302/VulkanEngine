@@ -1,29 +1,9 @@
 #pragma once
 #include"VulkanInstance.h"
-class VulkanWindow
-{
-private:
-	SDL_Window* window{ nullptr };
-public:
-	VulkanWindow() {};
-	~VulkanWindow() {};
-	void CreateWindow(const char* title, int width, int height)
-	{
-		window = SDL_CreateWindow(title, width, height, SDL_WINDOW_VULKAN|SDL_WINDOW_RESIZABLE);
-	}
-	SDL_Window* GetWindow() const
-	{
-		return window;
-	}
-	void Cleanup()
-	{
-		SDL_DestroyWindow(window);
-	}
-};
 class MyApplication
 {
 private:
-	VulkanWindow window;
+	WindowPointer window;
 	VulkanInstance vulkan_instance;
 
 public:
@@ -32,21 +12,25 @@ public:
 	void InitWindow()
 	{
 		SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
-		MIX_Init();
-		TTF_Init();
-		window.CreateWindow("Test Window", WIDTH, HEIGHT);
+		window->CreateMyWindow("name",WIDTH, HEIGHT, SDL_WINDOW_VULKAN|SDL_WINDOW_RESIZABLE);
+		
 	}
 	void InitVulkan()
 	{
 		vulkan_instance.CreateInstance();
-		vulkan_instance.CreateSurface(window.GetWindow());
+		vulkan_instance.CreateSurface(window);
 		vulkan_instance.PickPhysicalDevice();
 		vulkan_instance.CreateLogicalDevice();
 		vulkan_instance.CreateSwapChain();
 		vulkan_instance.CreateImageViews();
+		vulkan_instance.CreateTextureSampler();
 		vulkan_instance.CreateDescriptorSetLayout();
+		vulkan_instance.CreateColorResources();
+		vulkan_instance.CreateDepthResources();
 		vulkan_instance.CreateGraphicsPipeline();
 		vulkan_instance.CreateCommandPool();
+		vulkan_instance.CreateTextureImage();
+		vulkan_instance.CreateTextureImageView();
 		vulkan_instance.CreateVertexBuffer();
 		vulkan_instance.CreateIndexBuffer();
 		vulkan_instance.CreateUniformBuffers();
@@ -77,7 +61,6 @@ public:
 	}
 	void Cleanup() 
 	{
-		window.Cleanup();
 		SDL_Quit();
 	}
 	void Run() 

@@ -1,19 +1,15 @@
 #pragma once
-#include<iostream>
-#include<SDL3/SDL.h>
-#include<SDL3_image/SDL_image.h>
-#include<SDL3_mixer/SDL_mixer.h>
-#include<SDL3_ttf/SDL_ttf.h>
+
+
+#include"MyRenderer.h"
 #include<vulkan/vulkan_raii.hpp>
-#include<SDL3/SDL_vulkan.h>
 #include<fstream>
 #include<thread>
 #include<chrono>
-#include<glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
+#include"VulkanElements.h"
+#include<SDL3/SDL.h>
+//#include"VulkanSDLMethods.h"
 
-#define VK_USE_PLATFORM_WIN32_KHR
-#define SDL_INCLUDE_VULKAN
 #define WIDTH 1500
 #define HEIGHT 750
 
@@ -26,46 +22,15 @@ constexpr bool enableValidationLayers = false;
 #else
 constexpr bool enableValidationLayers = true;
 #endif
- std::vector<char> readFile(const std::string& filename);
-std::vector<const char*> getRequiredInstanceExtensions();
+ 
+std::vector<char> readFile(const std::string& filename);
 vk::SurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<vk::SurfaceFormatKHR>& availableFormats);
 vk::PresentModeKHR chooseSwapPresentMode(std::vector<vk::PresentModeKHR> const& availablePresentModes);
+SDL_Surface* FlipSurfaceVertical(SDL_Surface* src);
 //struct for shader-convert
-struct Vertex
-{
-	glm::vec3 pos{};
-	glm::vec4 color{};
-	static vk::VertexInputBindingDescription getBindingDescription()
-	{
-		vk::VertexInputBindingDescription inputBinding{ 0, sizeof(Vertex),vk::VertexInputRate::eVertex };
-		return inputBinding;
-	}
-	
-	static std::array<vk::VertexInputAttributeDescription, 2> getAttributeDescriptions()
-	{
-		std::array<vk::VertexInputAttributeDescription, 2> attributeDescriptions{};
-		attributeDescriptions[0].location = 0;
-		attributeDescriptions[0].binding = 0;
-		attributeDescriptions[0].format = vk::Format::eR32G32B32Sfloat;
-		attributeDescriptions[0].offset = offsetof(Vertex, pos);
-
-		attributeDescriptions[1].location = 1;
-		attributeDescriptions[1].binding = 0;
-		attributeDescriptions[1].format = vk::Format::eR32G32B32A32Sfloat;
-		attributeDescriptions[1].offset = offsetof(Vertex, color);
-
-		return attributeDescriptions;
-	}
-};
-struct UniformBufferObject
-{
-	glm::mat4 model;
-	glm::mat4 view;
-	glm::mat4 proj;
-};
 
 //Vulkan Instance
-class VulkanInstance
+class VulkanRenderer: public MyRenderer
 {
 private:
 
@@ -94,14 +59,38 @@ private:
 	const unsigned int MAX_FRAME_IN_FLIGHT{2};
 	unsigned int current_frame{ 0 };
 //data buffers
+	vk::raii::Buffer stagingVertexBuffer{ nullptr };
+	vk::raii::DeviceMemory stagingVertexBufferMemory{ nullptr };
 	vk::raii::Buffer vertexBuffer = nullptr;
 	vk::raii::DeviceMemory vertexBufferMemory = nullptr;
+
 	vk::raii::Buffer indexBuffer = nullptr;
 	vk::raii::DeviceMemory indexBufferMemory = nullptr;
 
-	std::vector<vk::raii::Buffer>       uniformBuffers;
+	//matrix
+	std::vector<vk::raii::Buffer> uniformBuffers;
 	std::vector<vk::raii::DeviceMemory> uniformBuffersMemory;
-	std::vector<void*>                 uniformBuffersMapped;
+	std::vector<void*> uniformBuffersMapped;
+
+	//sampler
+	uint32_t mipLevels = 0;
+	vk::raii::Image textureImage = nullptr;
+	vk::raii::DeviceMemory textureImageMemory = nullptr;
+	vk::raii::ImageView textureImageView = nullptr;
+	vk::raii::Sampler textureSampler = nullptr;
+	//antialiasing
+	vk::SampleCountFlagBits msaaSamples = vk::SampleCountFlagBits::e1;
+	bool msaaState = true;
+	vk::raii::Image        colorImage = nullptr;
+	vk::raii::DeviceMemory colorImageMemory = nullptr;
+	vk::raii::ImageView    colorImageView = nullptr;
+	//depth
+	vk::raii::Image depthImage = nullptr;
+	vk::raii::DeviceMemory depthImageMemory = nullptr;
+	vk::raii::ImageView depthImageView = nullptr;
+	vk::Format depthFormat{};
+	vk::ClearValue clearColor = vk::ClearColorValue(0.0f, 0.0f, 0.0f, 1.0f);
+	vk::ClearValue clearDepth = vk::ClearDepthStencilValue(1.0f, 0);
 
 //sync
 	std::vector<vk::raii::Semaphore> renderFinishedSemaphores;
@@ -110,45 +99,142 @@ private:
 //data
 	std::vector<Vertex> vertices;
 	std::vector<uint16_t> indices;
-
+//PATH
+	const std::string  MODEL_PATH = "assets/models/viking_room.obj";
+	const std::string  TEXTURE_PATH = "assets/textures/viking_room.png";
+//P_func
+	void loadModel();
 public:
-	VulkanInstance() ;
-	~VulkanInstance() {};
-	std::vector<const char*> requiredDeviceExtensions = std::vector<const char*>{ vk::KHRSwapchainExtensionName };
+	VulkanRenderer() ;
+	~VulkanRenderer() {};
+	
+	bool Init(WindowPointer window, WindowMethodsPointer methods, RendererType type) override;
+	void DrawFrame() override;
+	void WaitForGPU() override;
+	std::vector<const char*> requiredDeviceExtensions = {
+			vk::KHRSwapchainExtensionName
+	};
+
+	// Initialization
 	void CreateInstance();
-	void CreateSurface(SDL_Window* window);
-	bool isDeviceSuitable(const vk::raii::PhysicalDevice& physicalDevice);
+	void CreateSurface(WindowPointer window);
 	void PickPhysicalDevice();
 	void CreateLogicalDevice();
-	void CreateSwapChain();	
+	void CreateSwapChain();
 	void CreateImageViews();
+	void CreateTextureSampler();
 	void CreateDescriptorSetLayout();
-	vk::raii::ShaderModule createShaderModule(const std::vector<char>& code) const;
+	void CreateColorResources();
+	void CreateDepthResources();
 	void CreateGraphicsPipeline();
 	void CreateCommandPool();
-	uint32_t findMemoryType(uint32_t typeFilter, vk::MemoryPropertyFlags properties);
-	std::pair<vk::raii::Buffer, vk::raii::DeviceMemory> createBuffer(vk::DeviceSize size, vk::BufferUsageFlags usage, vk::MemoryPropertyFlags properties);
-	void copyBuffer(vk::raii::Buffer& src, vk::raii::Buffer& dst,std::size_t sizeBuffer);
+	void CreateTextureImage();
+	void CreateTextureImageView();
 	void CreateVertexBuffer();
 	void CreateIndexBuffer();
 	void CreateUniformBuffers();
 	void CreateDescriptorPool();
 	void CreateDescriptorSets();
 	void CreateCommandBuffer();
-	void transition_image_layout(
-		uint32_t                imageIndex,
-		vk::ImageLayout         old_layout,
-		vk::ImageLayout         new_layout,
-		vk::AccessFlags2        src_access_mask,
-		vk::AccessFlags2        dst_access_mask,
-		vk::PipelineStageFlags2 src_stage_mask,
-		vk::PipelineStageFlags2 dst_stage_mask);
-	void RecordCommandBuffer(uint32_t imageIndex);
 	void CreateSyncObjects();
-	void ResetSwapChain();
-	void RecreateSwapChain();
+
+	// Device and instance helpers
+	bool isDeviceSuitable(const vk::raii::PhysicalDevice& physicalDevice);
+	std::vector<const char*> getRequiredInstanceExtensions();
+	uint32_t findMemoryType(uint32_t typeFilter, vk::MemoryPropertyFlags properties);
+	vk::SampleCountFlagBits getMaxUsableSampleCount();
+
+	// Swapchain and window
+	void resetSwapChain();
+	void recreateWindow();
+
+	// Shader and pipeline
+	vk::raii::ShaderModule createShaderModule(const std::vector<char>& code) const;
+
+	// Format and image helpers
+	vk::Format findSupportedFormat(
+		const std::vector<vk::Format>& candidates,
+		vk::ImageTiling tiling,
+		vk::FormatFeatureFlags features
+	);
+
+	vk::Format findDepthFormat();
+
+	vk::raii::ImageView createImageView(
+		const vk::Image& image,
+		vk::Format format,
+		vk::ImageAspectFlags aspectFlags,
+		uint32_t mipLevels
+	);
+
+	std::pair<vk::raii::Image, vk::raii::DeviceMemory> createImage(
+		uint32_t width,
+		uint32_t height,
+		uint32_t mipLevels,
+		vk::SampleCountFlagBits numSamples,
+		vk::Format format,
+		vk::ImageTiling tiling,
+		vk::ImageUsageFlags usage,
+		vk::MemoryPropertyFlags properties
+	);
+
+	// Buffer helpers
+	std::pair<vk::raii::Buffer, vk::raii::DeviceMemory> createBuffer(
+		vk::DeviceSize size,
+		vk::BufferUsageFlags usage,
+		vk::MemoryPropertyFlags properties
+	);
+
+	void copyBuffer(
+		vk::raii::Buffer& src,
+		vk::raii::Buffer& dst,
+		std::size_t sizeBuffer
+	);
+
+	// Command buffer and image operations
+	vk::raii::CommandBuffer beginSingleTimeCommands();
+
+	void endSingleTimeCommands(vk::raii::CommandBuffer&& commandBuffer);
+
+	void generateMipmaps(
+		vk::raii::CommandBuffer& commandBuffer,
+		vk::raii::Image& image,
+		vk::Format imageFormat,
+		int32_t texWidth,
+		int32_t texHeight,
+		uint32_t mipLevels
+	);
+
+	void transitionImageLayout(
+		vk::raii::CommandBuffer& commandBuffer,
+		const vk::raii::Image& image,
+		vk::ImageLayout oldLayout,
+		vk::ImageLayout newLayout,
+		uint32_t mipLevels
+	);
+
+	void copyBufferToImage(
+		vk::raii::CommandBuffer& commandBuffer,
+		const vk::raii::Buffer& buffer,
+		vk::raii::Image& image,
+		uint32_t width,
+		uint32_t height
+	);
+
+	void transition_image_layout(
+		const vk::Image& image,
+		vk::ImageLayout old_layout,
+		vk::ImageLayout new_layout,
+		vk::AccessFlags2 src_access_mask,
+		vk::AccessFlags2 dst_access_mask,
+		vk::PipelineStageFlags2 src_stage_mask,
+		vk::PipelineStageFlags2 dst_stage_mask,
+		vk::ImageAspectFlags image_aspect_flags
+	);
+
+	// Frame operations
+	void updateVertexBuffer();
+	void recordCommandBuffer(uint32_t imageIndex);
 	void updateUniformBuffer(uint32_t currentImage);
-	void DrawFrame();
-	void WaitForGPU();
 	
 };

@@ -1,61 +1,105 @@
+
 #pragma once
 #include<vector>
 #include<typeindex>
 #include<unordered_map>
 #include<map>
+#include<set>
 #include<string>
 #include<memory>
 #include<iostream>
+#include "Platform.h"
 //Assign Component -> LoadData -> LoadWorld -> GameLoop
-class ComponentAssignment
-{
-private:
-	static std::unordered_map< std::type_index, std::string > s_component_type;
-public:
-	static void AddNewAssignment(const std::type_index& type_index, const std::string& type)
-	{
-		if (s_component_type.find(type_index) == s_component_type.end())
-			s_component_type[type_index] = type;
-		else
-		{
-			std::cout << type_index.name() << " had assigned " << std::endl;
-			__debugbreak();
-		}
-	}
-	static const std::string& GetTypeOf(const std::type_index& type_index)
-	{
-		if (s_component_type.find(type_index) != s_component_type.end()) return s_component_type[type_index];
-		else
-		{
-			std::cout << type_index.name() << " havent assigned yet " << std::endl;
-			__debugbreak();
-			return "None";
-		}
-	}
-};
+
 class SystemAssignment
 {
 private:
-	static std::unordered_map< std::size_t, std::size_t > s_system_priority;
+	static inline std::unordered_map< std::size_t, std::size_t > s_id_priority;
+	static inline std::unordered_map< std::string, std::size_t > s_name_id;
+	static inline std::vector<std::string> s_name;
+	static inline std::size_t id_count{1};
 public:
-	static void AddNewAssignment(const std::size_t& id, const std::size_t& priority)
+	//return name id
+	static const std::size_t Add(const std::string& name, const std::size_t& priority)
 	{
-		if (s_system_priority.find(id) == s_system_priority.end())
-			s_system_priority[id] = priority;
+		if (s_name_id.find(name) == s_name_id.end())
+		{
+			s_name_id.emplace(name, id_count);
+			s_id_priority.emplace(id_count, priority);
+			s_name.push_back(name);
+			id_count++;
+			return id_count - 1;
+		}
 		else
 		{
-			std::cout << "SystemID: "<<id << " had assigned " << std::endl;
-			__debugbreak();
+			return s_name_id[name];
 		}
 	}
-	static const std::size_t& GetPriorityOf(const std::size_t& id)
+	//return 0 if not exist
+	static const std::size_t GetPriorityOf(const std::size_t& id)
 	{
-		if (s_system_priority.find(id) != s_system_priority.end()) return s_system_priority[id];
+		return s_id_priority[id];
+	
+	}
+	//return 0 if not exist
+	static const std::size_t GetIDOf(const std::string& name)
+	{
+		return s_name_id[name];
+	}
+};
+class ObjectTypeAssignment
+{
+private:
+	static inline std::unordered_map< std::string, std::size_t > s_type_id;
+	static inline std::vector< std::string > s_type;
+	static inline std::size_t id_count{ 1 };
+public:
+	//return type id
+	static const std::size_t Add(const std::string& type)
+	{
+		if (s_type_id.find(type) == s_type_id.end())
+		{
+			s_type_id[type] = id_count;
+			s_type.push_back(type);
+			id_count++;
+			return id_count - 1;
+		}
 		else
 		{
-			std::cout << "SystemID: " << id << " havent assigned yet " << std::endl;
-			__debugbreak();
-			return 0;
+			return s_type_id[type];
 		}
+	
 	}
+	//return 0 if not exist
+	static const std::size_t GetIDOf(const std::string& type)
+	{
+		return s_type_id[type];
+	
+	}
+	static const std::vector< std::string >& GetTypeList() { return s_type; }
+
+};
+
+class ColliderAssignment
+{
+private:
+	static inline std::set<std::pair<std::size_t,std::size_t>> s_pair;
+public:
+	static void Add(const std::string& type_1, const std::string& type_2)
+	{
+		std::size_t fi = ObjectTypeAssignment::GetIDOf(type_1);
+		std::size_t se = ObjectTypeAssignment::GetIDOf(type_2);
+		if (fi == 0 || se == 0)
+		{
+			std::cout << "Object Type: " << fi << " and " << se <<" havent assigned"<< std::endl;
+			return;
+		}
+
+		if (s_pair.find(std::make_pair(fi, se)) == s_pair.end() && s_pair.find(std::make_pair(se, fi)) == s_pair.end())
+		{
+			s_pair.emplace(std::make_pair(fi, se));
+		}
+		
+	}
+	static const std::set<std::pair<std::size_t, std::size_t>>& GetPairSet() { return s_pair; }
 };

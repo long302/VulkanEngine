@@ -1,20 +1,17 @@
-#include"Application.h"
-#include"Engine.h"
+#define GLM_FORCE_DEPTH_ZERO_TO_ONE
+#ifdef _WIN32
+#define VK_USE_PLATFORM_WIN32_KHR
+#endif
+#include"SDLImGui.h"
+#include"VulkanRenderer.h"
+#include"EngineCore.h"
+#include<SDL3/SDL_vulkan.h>
+#define SDL_INCLUDE_VULKAN
+
 int main()
 {
-	Engine& engine = Engine::GetInstance();
-	
-	//try {
-	//	MyApplication app;
-	//	app.Run();
-	//}
-	//catch (const std::exception& e) {
-	//	std::cerr << "Exception: " << e.what() << std::endl;
-	//	return EXIT_FAILURE;
-	//}
-	//catch (...) {
-	//	std::cerr << "Unknown exception occurred." << std::endl;
-	//	return EXIT_FAILURE;
-	//}
-	//return EXIT_SUCCESS;
+	EngineCore& engine{ EngineCore::GetInstance() };
+	engine.Run("Test");
+
+	return 0;
 }
